@@ -2,9 +2,12 @@ package org.lsposed.corepatch.hook
 
 import android.annotation.SuppressLint
 import org.lsposed.corepatch.Config
+import org.lsposed.corepatch.XposedHelper.deoptimize
+import org.lsposed.corepatch.XposedHelper.deoptimizeMethods
 import org.lsposed.corepatch.XposedHelper.hookAfter
 import org.lsposed.corepatch.XposedHelper.hookBefore
 import org.lsposed.corepatch.XposedHelper.hostClassLoader
+import java.lang.reflect.Modifier
 import java.security.cert.Certificate
 
 object StrictJarVerifierHook : BaseHook() {
@@ -13,6 +16,17 @@ object StrictJarVerifierHook : BaseHook() {
     @SuppressLint("PrivateApi", "DiscouragedPrivateApi")
     override fun hook() {
         val strictJarVerifierClazz = hostClassLoader.loadClass("android.util.jar.StrictJarVerifier")
+
+        // Deoptimize callers (including synthetic nest bridges and VerifierEntry.verify) so verifyMessageDigest/verify are not inlined
+        strictJarVerifierClazz.declaredMethods
+            .filter { m ->
+                val mods = m.modifiers
+                !Modifier.isAbstract(mods) && !Modifier.isNative(mods) &&
+                    (m.name == "verify" || m.name == "verifyMetaEntry" ||
+                        m.name == "readCertificates" || m.name.contains("verifyMessageDigest"))
+            }
+            .forEach { deoptimize(it) }
+        deoptimizeMethods("android.util.jar.StrictJarVerifier\$VerifierEntry", "verify")
 
         // https://cs.android.com/android/platform/superproject/main/+/main:frameworks/base/core/java/android/util/jar/StrictJarVerifier.java;l=529
         // private static boolean verifyMessageDigest(byte[] expected, byte[] encodedActual)

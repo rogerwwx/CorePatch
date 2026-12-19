@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.os.Build
 import org.lsposed.corepatch.Config
 import org.lsposed.corepatch.XposedHelper
+import org.lsposed.corepatch.XposedHelper.deoptimizeMethods
 import org.lsposed.corepatch.XposedHelper.hookBefore
 import org.lsposed.corepatch.XposedHelper.hostClassLoader
 import org.lsposed.corepatch.XposedHelper.log
@@ -41,6 +42,24 @@ object PackageManagerServiceUtilsHook : BaseHook() {
         }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            // ensure verifySignatures success
+            // https://cs.android.com/android/platform/superproject/main/+/main:frameworks/base/services/core/java/com/android/server/pm/PackageManagerServiceUtils.java;l=621
+            val canJoinSharedUserIdMethod =
+                packageManagerServiceUtilsClazz.declaredMethods.first { m -> m.name == "canJoinSharedUserId" }
+            if (!XposedHelper.deoptimize(canJoinSharedUserIdMethod)) log("failed to deoptimize canJoinSharedUserId")
+
+            deoptimizeMethods(
+                packageManagerServiceUtilsClazz,
+                "matchSignaturesCompat",
+                "matchSignaturesRecover",
+                "checkDowngrade",
+            )
+            deoptimizeMethods(
+                "com.android.server.pm.InstallPackageHelper",
+                "preparePackage",
+                "verifyReplacingVersionCode",
+            )
+
             // https://cs.android.com/android/platform/superproject/+/android-13.0.0_r1:frameworks/base/services/core/java/com/android/server/pm/PackageManagerServiceUtils.java;l=1375
             // public static void checkDowngrade(com.android.server.pm.parsing.pkg.AndroidPackage before, PackageInfoLite after)
             // https://cs.android.com/android/platform/superproject/+/android-14.0.0_r1:frameworks/base/services/core/java/com/android/server/pm/PackageManagerServiceUtils.java;l=1499
@@ -57,14 +76,6 @@ object PackageManagerServiceUtilsHook : BaseHook() {
                         if (Config.isBypassDowngradeEnabled()) callback.returnAndSkip(null)
                     }
                 }
-        }
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            // ensure verifySignatures success
-            // https://cs.android.com/android/platform/superproject/main/+/main:frameworks/base/services/core/java/com/android/server/pm/PackageManagerServiceUtils.java;l=621
-            val canJoinSharedUserIdMethod =
-                packageManagerServiceUtilsClazz.declaredMethods.first { m -> m.name == "canJoinSharedUserId" }
-            if (!XposedHelper.deoptimize(canJoinSharedUserIdMethod)) log("failed to deoptimize canJoinSharedUserId")
         }
     }
 }

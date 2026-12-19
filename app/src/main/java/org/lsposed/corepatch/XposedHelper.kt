@@ -8,6 +8,7 @@ import io.github.libxposed.api.XposedModule
 import java.lang.reflect.Executable
 import java.lang.reflect.Field
 import java.lang.reflect.Method
+import java.lang.reflect.Modifier
 
 typealias BeforeCallback = (XposedHelper.BeforeHookCallback) -> Unit
 typealias AfterCallback = (XposedHelper.AfterHookCallback) -> Unit
@@ -110,6 +111,27 @@ object XposedHelper {
 
     fun deoptimize(method: Method): Boolean {
         return xposedModule.deoptimize(method)
+    }
+
+    fun deoptimizeMethods(clazz: Class<*>, vararg methodNames: String): Int {
+        val nameSet = methodNames.toSet()
+        var count = 0
+        for (method in clazz.declaredMethods) {
+            if (method.name !in nameSet) continue
+            val modifiers = method.modifiers
+            if (Modifier.isAbstract(modifiers) || Modifier.isNative(modifiers)) continue
+            if (deoptimize(method)) {
+                count++
+            } else {
+                log("failed to deoptimize ${clazz.name}.${method.name}")
+            }
+        }
+        return count
+    }
+
+    fun deoptimizeMethods(className: String, vararg methodNames: String): Int {
+        val clazz = findClassIfExists(className) ?: return 0
+        return deoptimizeMethods(clazz, *methodNames)
     }
 
     fun getOriginInvoker(method: Method): XposedInterface.Invoker<*, Method?>? =

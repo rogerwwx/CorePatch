@@ -3,6 +3,7 @@ package org.lsposed.corepatch.hook
 import android.annotation.SuppressLint
 import android.os.Build
 import org.lsposed.corepatch.Config
+import org.lsposed.corepatch.XposedHelper.deoptimizeMethods
 import org.lsposed.corepatch.XposedHelper.hookBefore
 import org.lsposed.corepatch.XposedHelper.hostClassLoader
 
@@ -15,6 +16,8 @@ object ScanPackageUtilsHook : BaseHook() {
 
         val scanPackageUtilsClazz =
             hostClassLoader.loadClass("com.android.server.pm.ScanPackageUtils")
+        deoptimizeMethods(scanPackageUtilsClazz, "assertMinSignatureSchemeIsValid")
+        deoptimizeMethods("com.android.server.pm.InstallPackageHelper", "assertPackageIsValid")
         val assertMinSignatureSchemeIsValidMethod =
             scanPackageUtilsClazz.declaredMethods.first { m -> m.name == "assertMinSignatureSchemeIsValid" }
         hookBefore(assertMinSignatureSchemeIsValidMethod) { callback ->

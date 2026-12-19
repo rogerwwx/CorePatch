@@ -7,6 +7,7 @@ import android.content.pm.Signature
 import android.os.Build
 import org.lsposed.corepatch.Config
 import org.lsposed.corepatch.Constant
+import org.lsposed.corepatch.XposedHelper.deoptimizeMethods
 import org.lsposed.corepatch.XposedHelper.findClassIfExists
 import org.lsposed.corepatch.XposedHelper.hookAfter
 import org.lsposed.corepatch.XposedHelper.hookBefore
@@ -75,6 +76,20 @@ object ApkSignatureVerifierHook : BaseHook() {
         val signingDetailsWithDigestsConstructor = signingDetailsWithDigestsClazz
             ?.getDeclaredConstructor(signingDetailsClazz, Map::class.java)
             ?.apply { isAccessible = true }
+
+        // Deoptimize callers so ART does not inline verifyV1Signature or getMinimumSignatureSchemeVersionForTargetSdk
+        deoptimizeMethods(
+            apkSignatureVerifierClazz,
+            "verifySignatures",
+            "verifySignaturesInternal",
+            "verifyV3AndBelowSignatures",
+            "verifyV2Signature",
+            "verifyV3Signature",
+        )
+        deoptimizeMethods("com.android.internal.pm.pkg.parsing.ParsingPackageUtils", "getSigningDetails")
+        deoptimizeMethods("android.content.pm.parsing.FrameworkParsingPackageUtils", "getSigningDetails")
+        deoptimizeMethods("android.content.pm.PackageParser", "collectCertificates")
+        deoptimizeMethods("com.android.server.pm.PackageSessionVerifier", "getSigningDetails")
 
         // https://cs.android.com/android/platform/superproject/+/android-9.0.0_r59:frameworks/base/core/java/android/util/apk/ApkSignatureVerifier.java;l=162
         // private static PackageParser.SigningDetails verifyV1Signature(String apkPath, boolean verifyFull)
