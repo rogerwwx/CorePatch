@@ -16,7 +16,6 @@ object ScanPackageUtilsHook : BaseHook() {
 
         val scanPackageUtilsClazz =
             hostClassLoader.loadClass("com.android.server.pm.ScanPackageUtils")
-        deoptimizeMethods(scanPackageUtilsClazz, "assertMinSignatureSchemeIsValid")
         deoptimizeMethods("com.android.server.pm.InstallPackageHelper", "assertPackageIsValid")
         val assertMinSignatureSchemeIsValidMethod =
             scanPackageUtilsClazz.declaredMethods.first { m -> m.name == "assertMinSignatureSchemeIsValid" }

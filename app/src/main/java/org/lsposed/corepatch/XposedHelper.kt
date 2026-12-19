@@ -105,7 +105,7 @@ object XposedHelper {
         if (throwable != null) {
             xposedModule.log(Log.ERROR, "CorePatch", message, throwable)
         } else if (BuildConfig.DEBUG) {
-            xposedModule.log(Log.DEBUG, "CorePatch", message)
+            xposedModule.log(Log.INFO, "CorePatch", message)
         }
     }
 

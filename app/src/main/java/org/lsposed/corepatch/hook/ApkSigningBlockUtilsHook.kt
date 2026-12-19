@@ -5,6 +5,7 @@ import org.lsposed.corepatch.Config
 import org.lsposed.corepatch.XposedHelper.deoptimizeMethods
 import org.lsposed.corepatch.XposedHelper.hookBefore
 import org.lsposed.corepatch.XposedHelper.hostClassLoader
+import org.lsposed.corepatch.XposedHelper.log
 
 object ApkSigningBlockUtilsHook : BaseHook() {
     override val name = "ApkSigningBlockUtilsHook"
@@ -14,38 +15,41 @@ object ApkSigningBlockUtilsHook : BaseHook() {
         val apkSigningBlockUtilsClazz =
             hostClassLoader.loadClass("android.util.apk.ApkSigningBlockUtils")
 
-        // Deoptimize callers before hooking so ART does not inline verifyIntegrity* or MessageDigest.isEqual
-        deoptimizeMethods(
-            apkSigningBlockUtilsClazz,
-            "verifyIntegrity",
-            "verifyIntegrityFor1MbChunkBasedAlgorithm",
-            "verifyIntegrityForVerityBasedAlgorithm",
-        )
-        deoptimizeMethods("android.util.apk.ApkSignatureSchemeV2Verifier", "verify", "verifySigner")
-        deoptimizeMethods(
+        // Deoptimize callers (not the hooked targets themselves) so ART does not inline verifyIntegrity* or MessageDigest.isEqual
+        val d2 = deoptimizeMethods("android.util.apk.ApkSignatureSchemeV2Verifier", "verify", "verifySigner")
+        val d3 = deoptimizeMethods(
             "android.util.apk.ApkSignatureSchemeV3Verifier",
             "verify",
             "verifySigner",
             "verifyV31Signers",
             "verifyV32Signers",
         )
+        log("[$name] deoptimized V2=$d2 V3=$d3")
 
         // Bypass V2/V3 integrity verification directly instead of relying solely on MessageDigest.isEqual
+        var hookedIntegrity = 0
         apkSigningBlockUtilsClazz.declaredMethods
             .filter { m -> m.name == "verifyIntegrity" && m.returnType == Void.TYPE }
             .forEach { method ->
+                hookedIntegrity++
                 hookBefore(method) { callback ->
-                    if (Config.isBypassVerificationEnabled()) {
+                    val enabled = Config.isBypassVerificationEnabled()
+                    log("[$name] verifyIntegrity hit, bypassVerification=$enabled")
+                    if (enabled) {
                         callback.returnAndSkip(null)
                     }
                 }
             }
 
+        var hooked1Mb = 0
         apkSigningBlockUtilsClazz.declaredMethods
             .filter { m -> m.name == "verifyIntegrityFor1MbChunkBasedAlgorithm" && m.returnType == Void.TYPE }
             .forEach { method ->
+                hooked1Mb++
                 hookBefore(method) { callback ->
-                    if (Config.isBypassVerificationEnabled()) {
+                    val enabled = Config.isBypassVerificationEnabled()
+                    log("[$name] verifyIntegrityFor1MbChunkBasedAlgorithm hit, bypassVerification=$enabled")
+                    if (enabled) {
                         callback.returnAndSkip(null)
                     }
                 }
@@ -71,5 +75,7 @@ object ApkSigningBlockUtilsHook : BaseHook() {
                     }
                 }
             }
+
+        log("[$name] hooked verifyIntegrity=$hookedIntegrity verifyIntegrity1Mb=$hooked1Mb")
     }
 }

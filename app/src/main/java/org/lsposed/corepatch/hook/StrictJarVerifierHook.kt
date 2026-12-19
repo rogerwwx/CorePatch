@@ -17,13 +17,13 @@ object StrictJarVerifierHook : BaseHook() {
     override fun hook() {
         val strictJarVerifierClazz = hostClassLoader.loadClass("android.util.jar.StrictJarVerifier")
 
-        // Deoptimize callers (including synthetic nest bridges and VerifierEntry.verify) so verifyMessageDigest/verify are not inlined
+        // Deoptimize callers (including synthetic nest bridges and VerifierEntry.verify), excluding hooked targets themselves
         strictJarVerifierClazz.declaredMethods
             .filter { m ->
                 val mods = m.modifiers
                 !Modifier.isAbstract(mods) && !Modifier.isNative(mods) &&
-                    (m.name == "verify" || m.name == "verifyMetaEntry" ||
-                        m.name == "readCertificates" || m.name.contains("verifyMessageDigest"))
+                    (m.name == "verifyMetaEntry" || m.name == "readCertificates" ||
+                        (m.name.contains("verifyMessageDigest") && m.name != "verifyMessageDigest"))
             }
             .forEach { deoptimize(it) }
         deoptimizeMethods("android.util.jar.StrictJarVerifier\$VerifierEntry", "verify")

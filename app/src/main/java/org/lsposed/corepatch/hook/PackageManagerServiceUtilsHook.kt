@@ -52,7 +52,6 @@ object PackageManagerServiceUtilsHook : BaseHook() {
                 packageManagerServiceUtilsClazz,
                 "matchSignaturesCompat",
                 "matchSignaturesRecover",
-                "checkDowngrade",
             )
             deoptimizeMethods(
                 "com.android.server.pm.InstallPackageHelper",

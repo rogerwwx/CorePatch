@@ -30,6 +30,7 @@ class XposedMain : XposedModule() {
     override fun onModuleLoaded(param: XposedModuleInterface.ModuleLoadedParam) {
         super.onModuleLoaded(param)
         XposedHelper.setXposedModule(this)
+        XposedHelper.log("onModuleLoaded: process=${param.processName}, isSystemServer=${param.isSystemServer}")
     }
 
     override fun onSystemServerStarting(param: XposedModuleInterface.SystemServerStartingParam) {
