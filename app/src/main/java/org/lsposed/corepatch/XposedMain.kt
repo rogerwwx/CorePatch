@@ -41,15 +41,9 @@ class XposedMain : XposedModule() {
 
         printAllConfig()
 
-        val hooks = listOf(
-            ApkSignatureVerifierHook,
-            ApkSigningBlockUtilsHook,
-            ApplicationInfoHook,
-            AssetManagerHook,
-            FrameworkParsingPackageUtilsHook,
+        val systemServerHooks = listOf(
             InstallPackageHelperHook,
             KeySetManagerServiceHook,
-            MessageDigestHook,
             NtConfigListServiceImplHook,
             PackageInstallerSessionHook,
             PackageManagerServiceHook,
@@ -58,11 +52,21 @@ class XposedMain : XposedModule() {
             ReconcilePackageUtilsHook,
             ScanPackageUtilsHook,
             SharedUserSettingHook,
-            SigningDetailsHook,
-            StrictJarVerifierHook,
             VerificationParamsHook,
             VerifyingSessionHook,
         )
-        hooks.forEach { it.init() }
+        systemServerHooks.forEach { it.init() }
+
+        val bootImageHooks = listOf(
+            ApkSignatureVerifierHook,
+            ApkSigningBlockUtilsHook,
+            ApplicationInfoHook,
+            AssetManagerHook,
+            FrameworkParsingPackageUtilsHook,
+            MessageDigestHook,
+            SigningDetailsHook,
+            StrictJarVerifierHook,
+        )
+        BootImageHookCoordinator.installOrDefer(bootImageHooks)
     }
 }
